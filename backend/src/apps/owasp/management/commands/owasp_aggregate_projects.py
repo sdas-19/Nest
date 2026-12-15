@@ -29,10 +29,10 @@ class Command(BaseCommand):
             self.stdout.write(f"{prefix:<10} {project.owasp_url}\n")
 
             # Deactivate project with archived repositories.
-            if project.owasp_repository.is_archived:
-                project.is_active = False
-
-            project.created_at = project.owasp_repository.created_at
+            if project.owasp_repository:
+                if project.owasp_repository.is_archived:
+                    project.is_active = False
+                project.created_at = project.owasp_repository.created_at
 
             pushed_at = []
             released_at = []

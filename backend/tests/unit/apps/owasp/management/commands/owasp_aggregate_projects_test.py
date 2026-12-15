@@ -271,3 +271,49 @@ class TestOwaspAggregateProjects:
         assert mock_project.updated_at is None
         assert mock_project.commits_count == 0
         assert mock_project.stars_count == 0
+
+    @mock.patch.dict("os.environ", {"GITHUB_TOKEN": "test-token"})
+    @mock.patch.object(Project, "bulk_save", autospec=True)
+    def test_handle_without_owasp_repository(self, mock_bulk_save, command, mock_project):
+        """Test handle when project has no linked owasp_repository."""
+        mock_project.owasp_repository = None
+        original_created_at = "2023-05-01T00:00:00Z"
+        mock_project.created_at = original_created_at
+
+        mock_repository = mock.Mock()
+        mock_repository.organization = None
+        mock_repository.owner = mock.Mock()
+        mock_repository.is_archived = False
+        mock_repository.pushed_at = "2024-12-28T00:00:00Z"
+        mock_repository.latest_release = None
+        mock_repository.commits_count = 12
+        mock_repository.contributors_count = 4
+        mock_repository.forks_count = 3
+        mock_repository.open_issues_count = 1
+        mock_repository.releases.count.return_value = 0
+        mock_repository.stars_count = 25
+        mock_repository.subscribers_count = 2
+        mock_repository.watchers_count = 5
+        mock_repository.top_languages = ["Python"]
+        mock_repository.license = None
+        mock_repository.topics = None
+
+        mock_project.repositories.filter.return_value = MockQuerySet([mock_repository])
+        mock_projects_list = [mock_project]
+        mock_active_projects = mock.MagicMock()
+        mock_active_projects.__iter__.return_value = iter(mock_projects_list)
+        mock_active_projects.count.return_value = 1
+        mock_active_projects.__getitem__.side_effect = lambda idx: (
+            mock_projects_list[idx.start : idx.stop]
+            if isinstance(idx, slice)
+            else mock_projects_list[idx]
+        )
+        mock_active_projects.order_by.return_value = mock_active_projects
+
+        with mock.patch.object(Project, "active_projects", mock_active_projects):
+            command.stdout = mock.MagicMock()
+            command.handle(offset=0)
+
+        assert mock_project.created_at == original_created_at
+        assert mock_project.commits_count == 12
+        mock_bulk_save.assert_called()
